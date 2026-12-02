@@ -1,0 +1,17 @@
+NILE CARE CLINIC
+12 Corniche El Nil, Cairo
+VAT No: 100-234-567
+
+Invoice No: INV-2026-0417
+Invoice Date: 14/03/2026
+Due Date: 13/04/2026
+Currency: EGP
+
+Description                Qty   Unit Price   Amount
+General consultation        2     250.00       500.00
+Blood test (CBC)            1     180.00       180.00
+Chest X-ray                 1     320.00       320.00
+
+Subtotal: 1000.00
+VAT 14%: 140.00
+Total: 1140.00
