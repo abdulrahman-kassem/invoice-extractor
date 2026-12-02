@@ -1,0 +1,15 @@
+DELTA OFFICE SUPPLIES
+14 Tahrir Street, Cairo
+
+Invoice No: DOS-8891
+Invoice Date: 2026-02-01
+Due Date: 2026-02-15
+Currency: USD
+
+Item                       Qty   Unit Price   Amount
+A4 paper (box)             10    12.50        125.00
+Toner cartridge            2     89.00        178.00
+
+Subtotal: 303.00
+VAT 5%: 15.15
+Total: 400.00
