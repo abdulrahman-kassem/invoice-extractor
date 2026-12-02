@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Invoice Extractor</title>
+<style>
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 32px 20px 56px;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    background: #f6f7f9; color: #1b1f24;
+  }
+  main { max-width: 1080px; margin: 0 auto; }
+  h1 { font-size: 22px; margin: 0 0 4px; letter-spacing: -0.01em; }
+  .sub { color: #5c6672; font-size: 14px; margin: 0 0 22px; }
+  .grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+  @media (max-width: 860px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+  .card { background: #fff; border: 1px solid #e3e6ea; border-radius: 10px; padding: 16px; }
+  .card h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: #7b8694; margin: 0 0 10px; font-weight: 600; }
+  textarea {
+    width: 100%; min-height: 330px; resize: vertical; padding: 12px;
+    border: 1px solid #d7dbe0; border-radius: 8px; background: #fcfcfd;
+    font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace; font-size: 12.5px; line-height: 1.55;
+  }
+  textarea:focus { outline: 2px solid #c7d7ff; border-color: #9db4ff; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 12px; }
+  button { font: inherit; font-size: 14px; padding: 9px 16px; border-radius: 8px; cursor: pointer; border: 1px solid #1b1f24; background: #1b1f24; color: #fff; }
+  button:disabled { opacity: .55; cursor: default; }
+  .ghost { background: #fff; color: #1b1f24; border-color: #d7dbe0; font-size: 13px; padding: 6px 11px; }
+  .ghost:hover { border-color: #9db4ff; }
+  .fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px; margin-bottom: 14px; }
+  .field .k { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: #7b8694; }
+  .field .v { font-size: 14px; font-variant-numeric: tabular-nums; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; margin-bottom: 14px; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid #eef0f3; }
+  th { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: #7b8694; font-weight: 600; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .checks { display: flex; flex-direction: column; gap: 6px; }
+  .check { display: flex; gap: 8px; font-size: 12.5px; line-height: 1.45; }
+  .badge { flex: 0 0 auto; width: 16px; height: 16px; border-radius: 50%; display: grid; place-items: center; font-size: 10px; color: #fff; margin-top: 1px; }
+  .ok { background: #1f9d55; }
+  .bad { background: #d64545; }
+  .check .name { color: #4a5563; }
+  .pill { display: inline-block; font-size: 11px; padding: 3px 9px; border-radius: 999px; margin-bottom: 12px; }
+  .pill.clean { background: #e7f6ec; color: #1f7a44; }
+  .pill.review { background: #fdecec; color: #b33a3a; }
+  .muted { color: #7b8694; font-size: 12px; }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Invoice Extractor</h1>
+  <p class="sub">Paste invoice text in Arabic or English. Get a validated JSON record, with the reason behind every check.</p>
+
+  <div class="grid">
+    <div class="card">
+      <h2>Invoice text</h2>
+      <textarea id="input" spellcheck="false"></textarea>
+      <div class="row">
+        <button id="run">Extract</button>
+        <button class="ghost" data-sample="en">English sample</button>
+        <button class="ghost" data-sample="ar">Arabic sample</button>
+        <button class="ghost" data-sample="bad">Broken totals</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Result</h2>
+      <div id="status" class="muted">Waiting for input…</div>
+      <div id="result" class="hidden">
+        <div id="pill" class="pill"></div>
+        <div class="fields" id="fields"></div>
+        <table>
+          <thead><tr><th>Description</th><th class="num">Qty</th><th class="num">Unit</th><th class="num">Amount</th></tr></thead>
+          <tbody id="items"></tbody>
+        </table>
+        <div class="checks" id="checks"></div>
+        <p class="muted" id="meta"></p>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script>
+const SAMPLES = {
+  en: `NILE CARE CLINIC
+12 Corniche El Nil, Cairo
+VAT No: 100-234-567
+
+Invoice No: INV-2026-0417
+Invoice Date: 14/03/2026
+Due Date: 13/04/2026
+Currency: EGP
+
+Description                Qty   Unit Price   Amount
+General consultation        2     250.00       500.00
+Blood test (CBC)            1     180.00       180.00
+Chest X-ray                 1     320.00       320.00
+
+Subtotal: 1000.00
+VAT 14%: 140.00
+Total: 1140.00`,
+  ar: `عيادة النيل للرعاية الصحية
+١٢ كورنيش النيل، القاهرة
+رقم ضريبي: ١٠٠-٢٣٤-٥٦٧
+
+فاتورة رقم: INV-2026-0512
+تاريخ الفاتورة: ٢٠٢٦/٠٣/٢٠
+تاريخ الاستحقاق: ٢٠٢٦/٠٤/١٩
+العملة: EGP
+
+الوصف                     الكمية   سعر الوحدة   المبلغ
+استشارة عامة               ١        ٢٥٠٫٠٠       ٢٥٠٫٠٠
+تحليل دم شامل              ٢        ١٥٠٫٠٠       ٣٠٠٫٠٠
+أشعة صدر                  ١        ٤٠٠٫٠٠       ٤٠٠٫٠٠
+
+المجموع الفرعي: ٩٥٠٫٠٠
+ضريبة القيمة المضافة ١٤%: ١٣٣٫٠٠
+الإجمالي: ١٠٨٣٫٠٠`,
+  bad: `DELTA OFFICE SUPPLIES
+14 Tahrir Street, Cairo
+
+Invoice No: DOS-8891
+Invoice Date: 2026-02-01
+Due Date: 2026-02-15
+Currency: USD
+
+Item                       Qty   Unit Price   Amount
+A4 paper (box)             10    12.50        125.00
+Toner cartridge            2     89.00        178.00
+
+Subtotal: 303.00
+VAT 5%: 15.15
+Total: 400.00`
+};
+
+const $ = (id) => document.getElementById(id);
+const money = (v) => (v === null || v === undefined) ? "—" : v;
+
+function loadSample(name) {
+  $("input").value = SAMPLES[name];
+  run();
+}
+
+async function run() {
+  const text = $("input").value;
+  if (!text.trim()) return;
+  $("run").disabled = true;
+  $("status").textContent = "Extracting…";
+  try {
+    const response = await fetch("/extract", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text }),
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.detail || response.statusText);
+    render(data);
+  } catch (err) {
+    $("result").classList.add("hidden");
+    $("status").textContent = "Request failed: " + err.message;
+  } finally {
+    $("run").disabled = false;
+  }
+}
+
+function render(d) {
+  $("status").classList.add("hidden");
+  $("result").classList.remove("hidden");
+
+  $("pill").textContent = d.needs_review ? "Needs review" : "All checks passed";
+  $("pill").className = "pill " + (d.needs_review ? "review" : "clean");
+
+  const fields = [
+    ["Vendor", d.vendor], ["Invoice no", d.invoice_number],
+    ["Issued", d.issue_date], ["Due", d.due_date],
+    ["Currency", d.currency], ["Total", d.total],
+  ];
+  $("fields").innerHTML = fields.map(([k, v]) =>
+    `<div class="field"><div class="k">${k}</div><div class="v">${escapeHtml(money(v))}</div></div>`
+  ).join("");
+
+  $("items").innerHTML = d.line_items.map((item) =>
+    `<tr><td dir="auto">${escapeHtml(item.description)}</td>` +
+    `<td class="num">${money(item.quantity)}</td>` +
+    `<td class="num">${money(item.unit_price)}</td>` +
+    `<td class="num">${money(item.amount)}</td></tr>`
+  ).join("");
+
+  $("checks").innerHTML = d.checks.map((c) =>
+    `<div class="check"><span class="badge ${c.passed ? "ok" : "bad"}">${c.passed ? "✓" : "✕"}</span>` +
+    `<span><span class="name">${escapeHtml(c.name)}</span> — ${escapeHtml(c.detail)}</span></div>`
+  ).join("");
+
+  $("meta").textContent = `confidence ${d.confidence} · extracted with ${d.extracted_with}`;
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+$("run").addEventListener("click", run);
+document.querySelectorAll(".ghost").forEach((btn) => {
+  btn.addEventListener("click", () => loadSample(btn.dataset.sample));
+});
+
+const params = new URLSearchParams(location.search);
+loadSample(SAMPLES[params.get("sample")] ? params.get("sample") : "en");
+</script>
+</body>
+</html>
