@@ -1,0 +1,109 @@
+== GET /health
+{
+    "status": "ok",
+    "llm_enabled": false
+}
+
+== POST /extract  (English invoice as a JSON body)
+{
+    "vendor": "NILE CARE CLINIC",
+    "invoice_number": "INV-2026-0417",
+    "issue_date": "2026-03-14",
+    "due_date": "2026-04-13",
+    "currency": "EGP",
+    "line_items": [
+        {
+            "description": "General consultation",
+            "quantity": "2.00",
+            "unit_price": "250.00",
+            "amount": "500.00"
+        },
+        {
+            "description": "Blood test (CBC)",
+            "quantity": "1.00",
+            "unit_price": "180.00",
+            "amount": "180.00"
+        },
+        {
+            "description": "Chest X-ray",
+            "quantity": "1.00",
+            "unit_price": "320.00",
+            "amount": "320.00"
+        }
+    ],
+    "subtotal": "1000.00",
+    "tax_amount": "140.00",
+    "total": "1140.00",
+    "checks": [
+        {
+            "name": "invoice_number_present",
+            "passed": true,
+            "detail": "invoice number INV-2026-0417"
+        },
+        {
+            "name": "currency_detected",
+            "passed": true,
+            "detail": "currency EGP"
+        },
+        {
+            "name": "issue_date_present",
+            "passed": true,
+            "detail": "issued 2026-03-14"
+        },
+        {
+            "name": "due_after_issue",
+            "passed": true,
+            "detail": "issued 2026-03-14, due 2026-04-13"
+        },
+        {
+            "name": "total_present",
+            "passed": true,
+            "detail": "total 1140.00"
+        },
+        {
+            "name": "line_items_present",
+            "passed": true,
+            "detail": "3 line item(s) parsed"
+        },
+        {
+            "name": "line_arithmetic",
+            "passed": true,
+            "detail": "quantity x unit price matches every line total"
+        },
+        {
+            "name": "items_sum",
+            "passed": true,
+            "detail": "line items sum to 1000.00, document shows 1000.00"
+        },
+        {
+            "name": "totals_reconcile",
+            "passed": true,
+            "detail": "subtotal 1000.00 + tax 140.00 = 1140.00, document total 1140.00"
+        }
+    ],
+    "needs_review": false,
+    "confidence": 1.0,
+    "extracted_with": "rules"
+}
+
+== POST /extract/file  (Arabic invoice uploaded as a file)
+{
+  "vendor": "عيادة النيل للرعاية الصحية",
+  "invoice_number": "INV-2026-0512",
+  "issue_date": "2026-03-20",
+  "due_date": "2026-04-19",
+  "currency": "EGP",
+  "total": "1083.00",
+  "needs_review": false,
+  "confidence": 1.0
+}
+
+== python -m app.cli samples/ --summary
+file                           total  review  vendor
+invoice_01_en.txt            1140.00  no      NILE CARE CLINIC
+invoice_02_ar.txt            1083.00  no      عيادة النيل للرعاية الصحية
+invoice_03_mismatch.txt       400.00  yes     DELTA OFFICE SUPPLIES
+
+== Invoice whose totals do not add up
+needs_review: True | confidence: 0.89
+failed: totals_reconcile - subtotal 303.00 + tax 15.15 = 318.15, document total 400.00
